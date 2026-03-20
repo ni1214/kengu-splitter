@@ -30,11 +30,11 @@ function getCMapUrl() {
 }
 
 // ------------------------------------------------------------------
-// Canvas factory for pdfjs-dist
+// Canvas factory for pdfjs-dist  (@napi-rs/canvas — no native build needed)
 // ------------------------------------------------------------------
 class NodeCanvasFactory {
   create(width, height) {
-    const { createCanvas } = require('canvas');
+    const { createCanvas } = require('@napi-rs/canvas');
     const canvas = createCanvas(width, height);
     return { canvas, context: canvas.getContext('2d') };
   }
@@ -109,7 +109,7 @@ async function renderPage(filePath, pageIndex, dpi, crop) {
     let outCanvas = cc.canvas;
 
     if (crop) {
-      const { createCanvas } = require('canvas');
+      const { createCanvas } = require('@napi-rs/canvas');
       const cropX = Math.floor(W * (1 - crop.cropRight));
       const cropY = Math.floor(H * (1 - crop.cropBottom));
       const cropW = W - cropX;
@@ -120,7 +120,8 @@ async function renderPage(filePath, pageIndex, dpi, crop) {
       outCanvas = cCanvas;
     }
 
-    const buffer = outCanvas.toBuffer('image/jpeg', { quality: 0.88 });
+    // @napi-rs/canvas uses async encode()
+    const buffer = await outCanvas.encode('jpeg', 88);
     factory.destroy(cc);
     page.cleanup();
 

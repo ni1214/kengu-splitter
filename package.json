@@ -5,13 +5,13 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "postinstall": "electron-rebuild",
+    "postinstall": "electron-rebuild || true",
     "build": "electron-builder"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.30.0",
     "@google/generative-ai": "^0.21.0",
-    "canvas": "^2.11.2",
+    "@napi-rs/canvas": "^0.1.0",
     "electron-store": "^7.0.3",
     "jszip": "^3.10.1",
     "pdf-lib": "^1.17.1",
@@ -30,7 +30,7 @@
       "icon": "renderer/icon.ico"
     },
     "asarUnpack": [
-      "**/node_modules/canvas/**",
+      "**/node_modules/@napi-rs/canvas/**",
       "**/node_modules/pdfjs-dist/cmaps/**",
       "**/node_modules/pdfjs-dist/standard_fonts/**"
     ]
