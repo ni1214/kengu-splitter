@@ -27,6 +27,7 @@ function createWindow() {
       nodeIntegration:  false,
     },
     backgroundColor: '#f5f4f0',
+    icon: path.join(__dirname, 'renderer', 'icon.png'),
     show: false,
   });
 
