@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html class="light" lang="ja">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>KENGU-SPLIT — 建具符号別 PDF 分割ツール</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<script>
+  tailwind.config = {
+    darkMode:"class",
+    theme:{extend:{
+      colors:{
+        "primary":"#002045","primary-container":"#1a365d","on-primary":"#ffffff",
+        "on-primary-container":"#86a0cd","on-primary-fixed-variant":"#2d476f",
+        "secondary":"#545f72","surface":"#f9f9ff","surface-variant":"#d9e3f9",
+        "surface-container-lowest":"#ffffff","surface-container-low":"#f0f3ff",
+        "surface-container":"#e7eeff","surface-container-high":"#dee8ff",
+        "surface-container-highest":"#d9e3f9","on-surface":"#121c2c",
+        "on-surface-variant":"#43474e","outline":"#74777f","outline-variant":"#c4c6cf",
+        "error":"#ba1a1a","error-container":"#ffdad6",
+        "tertiary-fixed":"#ffddba","tertiary-fixed-dim":"#f2bc82",
+        "on-tertiary-fixed":"#2b1700","on-tertiary-container":"#c6955e",
+        "on-tertiary-fixed-variant":"#633f0f",
+      },
+      fontFamily:{
+        "headline":["Manrope","Noto Sans JP","sans-serif"],
+        "body":["Inter","Noto Sans JP","sans-serif"],
+      },
+      borderRadius:{"DEFAULT":"0.125rem","lg":"0.25rem","xl":"0.5rem","full":"0.75rem"},
+    }},
+  }
+</script>
+<style>
+  body{font-family:'Inter','Noto Sans JP',sans-serif;}
+  .material-symbols-outlined{font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 24;vertical-align:middle;}
+  .bg-grad{background:linear-gradient(135deg,#002045 0%,#1a365d 100%);}
+  .hidden-view{display:none!important;}
+  .chip{display:inline-flex;align-items:center;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700;margin:2px;}
+  .chip-loading{background:#fff8e1;color:#b06000;border:1px solid #ffe082;}
+  .chip-cover  {background:#e8edf5;color:#1a365d;border:1px solid #adc7f7;}
+  .chip-symbol {background:#e8f5e9;color:#1b5e20;border:1px solid #a5d6a7;}
+  .chip-unknown{background:#fce4ec;color:#880e4f;border:1px solid #f48fb1;}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#002045;cursor:pointer;}
+  ::-webkit-scrollbar{width:5px;}
+  ::-webkit-scrollbar-thumb{background:#c4c6cf;border-radius:99px;}
+  .demo-badge{display:inline-block;background:#002045;color:#fff;font-size:10px;font-weight:700;padding:2px 7px;border-radius:99px;letter-spacing:.06em;vertical-align:middle;margin-left:6px;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .animate-spin{animation:spin 1s linear infinite;display:inline-block;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.4;}}
+  .animate-pulse{animation:pulse 1.5s ease-in-out infinite;}
+  @keyframes grow{from{width:0%;}to{width:var(--target-w);}}
+</style>
+</head>
+<body class="bg-surface font-body text-on-surface flex min-h-screen overflow-hidden">
+
+<!-- SIDEBAR -->
+<aside class="bg-surface-container-low h-screen w-60 flex flex-col py-6 px-4 gap-3 flex-shrink-0">
+  <div class="mb-5 px-2">
+    <h1 class="font-black text-primary text-2xl tracking-tighter font-headline">KENGU-SPLIT</h1>
+    <p class="text-xs opacity-60 mt-0.5">建具図面 AI 自動分割</p>
+  </div>
+  <nav class="flex-1 flex flex-col gap-1" id="sideNav">
+    <a data-view="dashboard" class="nav-item flex items-center gap-3 px-4 py-3 bg-white text-primary rounded-lg shadow-sm cursor-pointer select-none">
+      <span class="material-symbols-outlined text-xl">home</span><span>ダッシュボード</span>
+    </a>
+    <a data-view="result" class="nav-item flex items-center gap-3 px-4 py-3 text-on-surface/60 hover:bg-surface-container transition-colors rounded-lg cursor-pointer select-none hidden-view" id="navResult">
+      <span class="material-symbols-outlined text-xl">task</span><span>分割結果</span>
+    </a>
+    <a class="flex items-center gap-3 px-4 py-3 text-on-surface/30 rounded-lg cursor-default text-sm opacity-50">
+      <span class="material-symbols-outlined text-xl">layers</span><span>一括処理</span>
+    </a>
+    <a class="flex items-center gap-3 px-4 py-3 text-on-surface/30 rounded-lg cursor-default text-sm opacity-50">
+      <span class="material-symbols-outlined text-xl">settings</span><span>システム設定</span>
+    </a>
+  </nav>
+  <div class="border-t border-outline-variant/20 pt-3">
+    <a href="https://github.com/ni1214/kengu-splitter" target="_blank"
+       class="flex items-center gap-3 px-4 py-2 text-on-surface/60 hover:bg-surface-container rounded-lg transition-colors text-xs">
+      <span class="material-symbols-outlined text-lg">code</span><span>ソースコード (GitHub)</span>
+    </a>
+  </div>
+</aside>
+
+<!-- MAIN -->
+<main class="flex-1 flex flex-col overflow-y-auto">
+
+  <!-- TopBar -->
+  <header class="bg-surface-container-lowest flex justify-between items-center px-8 h-14 sticky top-0 z-10 border-b border-outline-variant/15">
+    <div class="flex items-center gap-3">
+      <span class="text-base font-bold tracking-tight text-primary font-headline">KENGU-SPLIT</span>
+      <span class="demo-badge">DEMO</span>
+    </div>
+    <div id="statusBadge" class="hidden items-center gap-2 text-xs font-bold px-3 py-1.5 rounded-full bg-surface-container-low text-primary">
+      <span class="w-2 h-2 rounded-full bg-primary animate-pulse inline-block"></span>
+      <span id="statusBadgeText">解析中...</span>
+    </div>
+  </header>
+
+  <!-- ════ VIEW: DASHBOARD ════ -->
+  <div id="viewDashboard" class="p-8 space-y-6 max-w-5xl mx-auto w-full">
+
+    <div class="flex justify-between items-end">
+      <div>
+        <h2 class="text-3xl font-extrabold tracking-tight text-primary font-headline">運用ダッシュボード</h2>
+        <p class="text-on-surface-variant mt-1 text-sm">建具施工図 PDF の AI 自動分割システム</p>
+      </div>
+      <div class="flex gap-3">
+        <button id="btnAbort" class="hidden px-5 py-2 rounded-xl border border-error/40 text-error font-semibold text-sm hover:bg-error-container/20 transition-colors">
+          ⏹ 中断
+        </button>
+        <button id="btnRun" class="px-8 py-2.5 rounded-xl bg-grad text-white font-bold text-sm shadow-lg active:scale-95 transition-transform">
+          ▶ &nbsp;デモ実行
+        </button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-12 gap-6">
+
+      <!-- Drop zone -->
+      <div class="col-span-12 lg:col-span-8">
+        <div id="dropzone" class="group h-52 bg-surface-container-lowest rounded-xl border-2 border-dashed border-outline-variant/40 flex flex-col items-center justify-center gap-4 hover:border-primary/40 hover:bg-surface-container-low/50 transition-all cursor-pointer" onclick="selectDemoFile()">
+          <div class="w-16 h-16 rounded-full bg-surface-container-low flex items-center justify-center text-primary group-hover:scale-110 transition-transform">
+            <span class="material-symbols-outlined text-4xl">upload_file</span>
+          </div>
+          <div class="text-center">
+            <p class="font-bold text-primary">建具図面 PDF をドラッグ＆ドロップ</p>
+            <p class="text-on-surface-variant text-xs mt-1">またはクリックしてファイルを選択（デモ）</p>
+          </div>
+        </div>
+
+        <div id="fileBar" class="hidden mt-3 flex items-center gap-3 bg-surface-container-low border border-outline-variant/20 rounded-xl px-4 py-3">
+          <span class="material-symbols-outlined text-primary">picture_as_pdf</span>
+          <span class="font-bold text-sm text-primary flex-1 truncate">建具施工図_2024.pdf</span>
+          <span class="text-xs text-on-surface-variant whitespace-nowrap">39 ページ・18,415 KB</span>
+          <button onclick="clearFile()" class="p-1 hover:text-error transition-colors text-on-surface-variant">
+            <span class="material-symbols-outlined text-lg">close</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Settings -->
+      <div class="col-span-12 lg:col-span-4 space-y-4">
+        <div class="bg-surface-container-low p-5 rounded-xl space-y-4">
+          <div class="flex items-center gap-2 text-primary font-bold text-sm">
+            <span class="material-symbols-outlined text-lg">tune</span>解析設定
+          </div>
+
+          <div class="space-y-1.5">
+            <label class="text-xs font-bold text-on-surface-variant tracking-wider">AI モデル</label>
+            <select id="modelSelect" onchange="updateModelUI()" class="w-full bg-white border border-outline-variant/30 rounded-lg px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary/30">
+              <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite（推奨）</option>
+              <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
+              <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
+              <option value="claude-sonnet-4-20250514">Claude Sonnet 4</option>
+            </select>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex justify-between">
+              <label class="text-xs font-bold text-on-surface-variant tracking-wider">読み取り DPI</label>
+              <span id="dpiLabel" class="text-xs font-bold text-primary">180 DPI</span>
+            </div>
+            <input id="dpiRange" type="range" min="150" max="240" step="30" value="180"
+                   oninput="document.getElementById('dpiLabel').textContent=this.value+' DPI'"
+                   class="w-full h-1.5 bg-surface-container-high rounded-full appearance-none cursor-pointer accent-primary">
+            <div class="flex justify-between text-[10px] text-on-surface-variant font-bold">
+              <span>150</span><span>180</span><span>210</span><span>240</span>
+            </div>
+          </div>
+
+          <div id="geminiKeyGroup" class="space-y-1.5">
+            <label class="text-xs font-bold text-on-surface-variant tracking-wider">Gemini API キー <span class="text-error">*</span></label>
+            <div class="relative">
+              <input id="geminiKey" type="password" placeholder="AIzaSy..." class="w-full bg-white border border-outline-variant/30 rounded-lg px-3 py-2.5 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30">
+              <button onclick="togglePw('geminiKey',this)" class="absolute right-2.5 top-2.5 text-on-surface-variant hover:text-primary">
+                <span class="material-symbols-outlined text-lg">visibility</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="claudeKeyGroup" class="hidden space-y-1.5">
+            <label class="text-xs font-bold text-on-surface-variant tracking-wider">Anthropic API キー <span class="text-error">*</span></label>
+            <div class="relative">
+              <input id="claudeKey" type="password" placeholder="sk-ant-..." class="w-full bg-white border border-outline-variant/30 rounded-lg px-3 py-2.5 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30">
+              <button onclick="togglePw('claudeKey',this)" class="absolute right-2.5 top-2.5 text-on-surface-variant hover:text-primary">
+                <span class="material-symbols-outlined text-lg">visibility</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <label class="text-xs font-bold text-on-surface-variant tracking-wider">出力先フォルダ</label>
+            <div class="flex gap-2">
+              <div class="flex-1 bg-white border border-outline-variant/30 px-3 py-2.5 rounded-lg text-xs font-medium flex items-center gap-2 text-on-surface-variant truncate">
+                <span class="material-symbols-outlined text-sm flex-shrink-0">folder</span>
+                <span class="truncate">C:/Projects/建具/Output</span>
+              </div>
+              <button class="px-3 py-2 bg-surface-container-high rounded-lg hover:bg-surface-container-highest transition-colors">
+                <span class="material-symbols-outlined text-lg">folder_open</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Estimate -->
+      <div id="estimateBar" class="col-span-12 hidden">
+        <div class="bg-tertiary-fixed/40 border border-tertiary-fixed-dim/40 rounded-xl px-5 py-3 flex items-center gap-3 text-sm text-on-tertiary-fixed-variant">
+          <span class="material-symbols-outlined">timer</span>
+          <span id="estimateText"></span>
+        </div>
+      </div>
+
+      <!-- Progress -->
+      <div id="progressPanel" class="col-span-12 hidden">
+        <div class="bg-surface-container-lowest p-6 rounded-xl border border-outline-variant/10 shadow-sm space-y-5">
+          <div class="flex flex-wrap justify-between items-start gap-4">
+            <div>
+              <h3 class="font-bold text-primary flex items-center gap-2 text-sm">
+                <span class="material-symbols-outlined animate-spin text-lg">sync</span>
+                <span id="progressLabel">準備中...</span>
+              </h3>
+              <p id="countdownBar" class="text-xs text-on-surface-variant mt-1 h-4"></p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <div class="px-3 py-1.5 rounded-full bg-surface-container-low flex items-center gap-1.5 text-xs font-bold text-primary">
+                <div class="w-2 h-2 rounded-full bg-primary animate-pulse inline-block"></div>読取中
+              </div>
+              <div id="badgeCover" class="hidden px-3 py-1.5 rounded-full bg-surface-container-low flex items-center gap-1.5 text-xs font-bold text-secondary">
+                <div class="w-2 h-2 rounded-full bg-secondary inline-block"></div>表紙類 (<span id="nCover">0</span>)
+              </div>
+              <div id="badgeSymbol" class="hidden px-3 py-1.5 rounded-full bg-surface-container-low flex items-center gap-1.5 text-xs font-bold text-green-700">
+                <div class="w-2 h-2 rounded-full bg-green-500 inline-block"></div>建具図面 (<span id="nSymbol">0</span>)
+              </div>
+              <div id="badgeUnknown" class="hidden px-3 py-1.5 rounded-full bg-surface-container-low flex items-center gap-1.5 text-xs font-bold text-error">
+                <div class="w-2 h-2 rounded-full bg-error inline-block"></div>不明 (<span id="nUnknown">0</span>)
+              </div>
+            </div>
+          </div>
+          <div class="space-y-2">
+            <div class="w-full h-2.5 bg-surface-container-low rounded-full overflow-hidden">
+              <div id="progressFill" class="h-full bg-grad rounded-full transition-all duration-500 w-0"></div>
+            </div>
+            <div class="flex justify-between text-xs font-bold text-on-surface-variant">
+              <span id="progressDetail">—</span>
+              <span class="text-primary" id="progressPct">0%</span>
+            </div>
+          </div>
+          <div id="chipsGrid" class="flex flex-wrap gap-1"></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ════ VIEW: RESULT ════ -->
+  <div id="viewResult" class="hidden-view p-8 space-y-6 max-w-5xl mx-auto w-full">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+      <div>
+        <span class="text-on-primary-fixed-variant font-bold tracking-widest text-xs uppercase">Process Completed</span>
+        <h2 class="text-4xl font-extrabold tracking-tight text-primary font-headline mt-1">分割完了</h2>
+        <p class="text-secondary text-sm mt-1">すべての図面の解析と分割が正常に終了しました。</p>
+      </div>
+      <div class="flex gap-3">
+        <button onclick="showView('dashboard')" class="px-5 py-2.5 rounded-xl bg-surface-container-high text-primary font-bold text-sm flex items-center gap-2 hover:bg-surface-variant transition-colors">
+          <span class="material-symbols-outlined text-lg">arrow_back</span>新規処理へ
+        </button>
+        <button class="px-6 py-2.5 rounded-xl bg-grad text-white font-bold text-sm flex items-center gap-2 shadow-lg hover:opacity-90 transition-all">
+          <span class="material-symbols-outlined text-lg">download_for_offline</span>ZIP でまとめてダウンロード
+        </button>
+      </div>
+    </div>
+
+    <div id="resultSummary" class="grid grid-cols-4 gap-4"></div>
+
+    <div class="bg-surface-container-lowest rounded-xl overflow-hidden shadow-sm">
+      <div class="grid grid-cols-12 px-6 py-3 text-xs font-bold text-secondary uppercase tracking-widest bg-surface-container-low border-b border-outline-variant/10">
+        <div class="col-span-5">建具符号 / ファイル名</div>
+        <div class="col-span-3 text-center">カテゴリー</div>
+        <div class="col-span-2 text-center">ページ数</div>
+        <div class="col-span-2 text-right">ダウンロード</div>
+      </div>
+      <div id="resultList"></div>
+    </div>
+  </div>
+
+  <footer class="mt-auto bg-surface-container-lowest text-on-surface/40 text-xs flex justify-between items-center px-8 py-3 border-t border-outline-variant/10">
+    <span>© 2025 KENGU-SPLIT — <a href="https://github.com/ni1214/kengu-splitter" class="hover:text-primary underline" target="_blank">GitHub でソースを見る</a></span>
+    <span>Gemini / Claude API 使用 · Electron デスクトップアプリ</span>
+  </footer>
+</main>
+
+<script>
+// ── Demo data ────────────────────────────────────────────────────────────────
+const DEMO_PAGES = [
+  {category:'cover',  label:'表紙',         type:null},
+  {category:'cover',  label:'建具リスト表',  type:null},
+  {category:'cover',  label:'建具配置図',    type:null},
+  {category:'symbol', label:'G2SD-4A',  type:'姿図'},
+  {category:'symbol', label:'G2SD-4A',  type:'縦断面図'},
+  {category:'symbol', label:'G2SD-4A',  type:'横断面図'},
+  {category:'symbol', label:'G2SD-4BR', type:'姿図'},
+  {category:'symbol', label:'G2SD-4BR', type:'縦断面図'},
+  {category:'symbol', label:'SD-1',     type:'姿図'},
+  {category:'symbol', label:'SD-1',     type:'縦断面図'},
+  {category:'symbol', label:'SD-1',     type:'横断面図'},
+  {category:'symbol', label:'SD-2',     type:'姿図'},
+  {category:'symbol', label:'SD-2',     type:'縦断面図'},
+  {category:'symbol', label:'3SD-104R', type:'姿図'},
+  {category:'symbol', label:'3SD-104R', type:'縦断面図'},
+  {category:'symbol', label:'3SD-104R', type:'横断面図'},
+  {category:'symbol', label:'W-1',      type:'姿図'},
+  {category:'symbol', label:'W-1',      type:'縦断面図'},
+  {category:'symbol', label:'W-2',      type:'姿図'},
+  {category:'symbol', label:'W-2',      type:'縦断面図'},
+  {category:'symbol', label:'W-2',      type:'横断面図'},
+  {category:'symbol', label:'AW-01',    type:'姿図'},
+  {category:'symbol', label:'AW-01',    type:'縦断面図'},
+  {category:'symbol', label:'AW-02',    type:'姿図'},
+  {category:'symbol', label:'AW-02',    type:'縦断面図'},
+  {category:'symbol', label:'AW-02',    type:'横断面図'},
+  {category:'symbol', label:'AW-03',    type:'姿図'},
+  {category:'symbol', label:'AW-03',    type:'縦断面図'},
+  {category:'cover',  label:'特記仕様書',    type:null},
+  {category:'cover',  label:'建具リスト表',  type:null},
+  {category:'symbol', label:'SD-3',     type:'姿図'},
+  {category:'symbol', label:'SD-3',     type:'縦断面図'},
+  {category:'symbol', label:'SD-3',     type:'横断面図'},
+  {category:'symbol', label:'G2SD-5',   type:'姿図'},
+  {category:'symbol', label:'G2SD-5',   type:'縦断面図'},
+  {category:'unknown',label:null,       type:null},
+  {category:'symbol', label:'W-3',      type:'姿図'},
+  {category:'symbol', label:'W-3',      type:'縦断面図'},
+  {category:'symbol', label:'W-4',      type:'姿図'},
+];
+
+const INTERVALS = {'gemini-2.5-flash-lite':80,'gemini-2.5-flash':160,'gemini-2.5-pro':160,'claude-sonnet-4-20250514':20};
+
+let fileLoaded = false, demoRunning = false, demoAborted = false;
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+function $(id){return document.getElementById(id);}
+function showView(v){
+  $('viewDashboard').classList.toggle('hidden-view', v!=='dashboard');
+  $('viewResult').classList.toggle('hidden-view',    v!=='result');
+  document.querySelectorAll('.nav-item').forEach(el=>{
+    const active = el.dataset.view === v;
+    el.classList.toggle('bg-white',active);
+    el.classList.toggle('shadow-sm',active);
+    el.classList.toggle('text-primary',active);
+    el.classList.toggle('text-on-surface/60',!active);
+  });
+}
+function togglePw(id,btn){
+  const el=$(id); const show=el.type==='password';
+  el.type=show?'text':'password';
+  btn.querySelector('.material-symbols-outlined').textContent=show?'visibility_off':'visibility';
+}
+function updateModelUI(){
+  const cl=$('modelSelect').value.startsWith('claude');
+  $('geminiKeyGroup').classList.toggle('hidden',cl);
+  $('claudeKeyGroup').classList.toggle('hidden',!cl);
+  updateEstimate();
+}
+function updateEstimate(){
+  if(!fileLoaded){$('estimateBar').classList.add('hidden');return;}
+  const sec=(INTERVALS[$('modelSelect').value]||80)/10*DEMO_PAGES.length;
+  const fmt=sec<60?`約 ${Math.ceil(sec)} 秒`:`約 ${Math.ceil(sec/60)} 分`;
+  $('estimateText').textContent=`Gemini 無料枠のため ${DEMO_PAGES.length} ページは ${fmt} かかります（デモは高速表示）`;
+  $('estimateBar').classList.remove('hidden');
+}
+function selectDemoFile(){
+  if(fileLoaded)return;
+  fileLoaded=true;
+  $('dropzone').style.display='none';
+  $('fileBar').classList.remove('hidden');
+  updateEstimate();
+}
+function clearFile(){
+  fileLoaded=false;
+  $('dropzone').style.display='';
+  $('fileBar').classList.add('hidden');
+  $('estimateBar').classList.add('hidden');
+  $('progressPanel').classList.add('hidden');
+}
+function setProgress(done,total){
+  const pct=total>0?Math.round(done/total*100):0;
+  $('progressFill').style.width=pct+'%';
+  $('progressPct').textContent=pct+'%';
+}
+function buildChips(n){
+  $('chipsGrid').innerHTML='';
+  for(let i=0;i<n;i++){
+    const c=document.createElement('span');
+    c.id='chip-'+i;c.className='chip chip-loading';c.textContent='p.'+(i+1);
+    $('chipsGrid').appendChild(c);
+  }
+}
+function updateChip(i,r){
+  const c=$('chip-'+i);if(!c)return;
+  const cls={cover:'chip-cover',symbol:'chip-symbol',unknown:'chip-unknown'}[r.category]||'chip-unknown';
+  c.className='chip '+cls;
+  if(r.category==='symbol')c.textContent='p.'+(i+1)+' '+r.label;
+  else if(r.category==='cover')c.textContent='p.'+(i+1)+' '+r.label;
+}
+function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
+
+// ── Demo run ─────────────────────────────────────────────────────────────────
+async function startDemo(){
+  if(demoRunning)return;
+  demoRunning=true; demoAborted=false;
+
+  $('btnRun').disabled=true;
+  $('btnAbort').classList.remove('hidden');
+  $('progressPanel').classList.remove('hidden');
+  $('statusBadge').classList.remove('hidden');
+  $('statusBadge').classList.add('flex');
+  $('badgeCover').classList.add('hidden');
+  $('badgeSymbol').classList.add('hidden');
+  $('badgeUnknown').classList.add('hidden');
+
+  const pages=DEMO_PAGES;
+  buildChips(pages.length);
+  const counts={cover:0,symbol:0,unknown:0};
+
+  for(let i=0;i<pages.length;i++){
+    if(demoAborted)break;
+    const r=pages[i];
+    $('progressLabel').textContent=`ページ ${i+1} / ${pages.length} を解析中...`;
+    $('statusBadgeText').textContent=`p.${i+1}/${pages.length} 解析中`;
+    $('countdownBar').textContent=`図番欄を AI 解析中... (${r.category==='unknown'?'再判定':'クロップ画像'})`;
+    setProgress(i,pages.length);
+
+    const ms=INTERVALS[$('modelSelect').value]||80;
+    await sleep(ms);
+    if(demoAborted)break;
+
+    updateChip(i,r);
+    if(r.category in counts){
+      counts[r.category]++;
+      const badge=$('badge'+r.category.charAt(0).toUpperCase()+r.category.slice(1));
+      const cnt=$('n'+r.category.charAt(0).toUpperCase()+r.category.slice(1));
+      if(badge){badge.classList.remove('hidden'); cnt.textContent=counts[r.category];}
+    }
+    $('progressDetail').textContent=
+      r.category==='symbol'?`p.${i+1}: 符号「${r.label}」 ${r.type||''}`:
+      r.category==='cover' ?`p.${i+1}: 表紙類「${r.label}」`:
+      `p.${i+1}: 不明`;
+    setProgress(i+1,pages.length);
+  }
+
+  if(!demoAborted){
+    $('progressLabel').textContent='✅ 完了';
+    $('countdownBar').textContent='';
+    setProgress(pages.length,pages.length);
+    await sleep(400);
+    $('navResult').classList.remove('hidden-view');
+    renderResults(pages,counts);
+    showView('result');
+  }
+
+  demoRunning=false;
+  $('btnRun').disabled=false;
+  $('btnAbort').classList.add('hidden');
+  $('statusBadge').classList.add('hidden');
+  $('statusBadge').classList.remove('flex');
+}
+
+function abortDemo(){demoAborted=true;$('btnAbort').classList.add('hidden');}
+
+function renderResults(pages,counts){
+  // Summary
+  const symbols=new Set(pages.filter(p=>p.category==='symbol').map(p=>p.label));
+  const statItems=[
+    {n:pages.length,   label:'合計ページ',icon:'description'},
+    {n:counts.cover||0,label:'表紙類',    icon:'article'},
+    {n:symbols.size,   label:'建具符号',  icon:'grid_view'},
+    {n:counts.unknown||0,label:'不明ページ',icon:'help'},
+  ];
+  $('resultSummary').innerHTML=statItems.map(s=>`
+    <div class="bg-surface-container-lowest rounded-xl p-5 flex items-center gap-4 shadow-sm">
+      <div class="w-10 h-10 rounded-lg bg-surface-container-low flex items-center justify-center text-primary">
+        <span class="material-symbols-outlined">${s.icon}</span>
+      </div>
+      <div>
+        <div class="text-2xl font-extrabold text-primary font-headline">${s.n}</div>
+        <div class="text-xs text-secondary font-medium">${s.label}</div>
+      </div>
+    </div>`).join('');
+
+  // Group
+  const covers={}, syms={}, unknownPages=[];
+  pages.forEach((r,i)=>{
+    if(r.category==='cover')  {if(!covers[r.label])covers[r.label]=[];covers[r.label].push(i+1);}
+    else if(r.category==='symbol'){if(!syms[r.label])syms[r.label]={pages:[],types:[]};syms[r.label].pages.push(i+1);if(r.type)syms[r.label].types.push(r.type);}
+    else unknownPages.push(i+1);
+  });
+
+  const rows=[];
+  Object.entries(covers).forEach(([lbl,ps])=>rows.push({label:lbl,filename:`00_${lbl}.pdf`,cat:'表紙類',dot:'bg-blue-500',pages:ps,types:[],icon:'article'}));
+  Object.entries(syms).forEach(([lbl,d])=>rows.push({label:lbl,filename:`${lbl}.pdf`,cat:'建具図面',dot:'bg-green-500',pages:d.pages,types:d.types,icon:'picture_as_pdf'}));
+  if(unknownPages.length)rows.push({label:'不明',filename:'99_不明.pdf',cat:'不明',dot:'bg-error',pages:unknownPages,types:[],icon:'warning'});
+
+  $('resultList').innerHTML='';
+  rows.forEach(f=>{
+    const pStr=f.pages.map((p,i)=>`p.${p}${f.types[i]?' '+f.types[i]:''}`).join('  ');
+    const div=document.createElement('div');
+    div.className='grid grid-cols-12 items-center px-6 py-4 hover:bg-surface-container-low/40 transition-colors border-b border-outline-variant/5 last:border-0';
+    div.innerHTML=`
+      <div class="col-span-5 flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-surface-container-low flex items-center justify-center text-primary flex-shrink-0">
+          <span class="material-symbols-outlined text-lg">${f.icon}</span>
+        </div>
+        <div class="min-w-0">
+          <div class="font-bold text-sm text-on-surface">${f.label}</div>
+          <div class="text-xs text-secondary/60 truncate" title="${pStr}">${pStr}</div>
+        </div>
+      </div>
+      <div class="col-span-3 flex justify-center">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-low text-xs font-medium text-primary">
+          <span class="w-1.5 h-1.5 rounded-full ${f.dot} inline-block"></span>${f.cat}
+        </span>
+      </div>
+      <div class="col-span-2 text-center text-sm font-medium text-secondary">${f.pages.length} ページ</div>
+      <div class="col-span-2 flex justify-end">
+        <button class="p-2 rounded-lg hover:bg-surface-container-high transition-colors text-primary" title="デモのため実際のDLはできません">
+          <span class="material-symbols-outlined">download</span>
+        </button>
+      </div>`;
+    $('resultList').appendChild(div);
+  });
+}
+
+// ── Event bindings ────────────────────────────────────────────────────────────
+document.querySelectorAll('.nav-item').forEach(el=>{
+  el.addEventListener('click',()=>showView(el.dataset.view));
+});
+$('btnRun').addEventListener('click',()=>{if(!fileLoaded)selectDemoFile();startDemo();});
+$('btnAbort').addEventListener('click',abortDemo);
+</script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+{
+  "name": "kengu-splitter",
+  "version": "1.0.0",
+  "description": "建具符号別PDF分割ツール",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "postinstall": "electron-rebuild",
+    "build": "electron-builder"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.30.0",
+    "@google/generative-ai": "^0.21.0",
+    "canvas": "^2.11.2",
+    "electron-store": "^7.0.3",
+    "jszip": "^3.10.1",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^3.11.174"
+  },
+  "devDependencies": {
+    "electron": "^28.0.0",
+    "electron-builder": "^24.0.0",
+    "electron-rebuild": "^3.2.9"
+  },
+  "build": {
+    "appId": "com.kengu.splitter",
+    "productName": "KENGU-SPLIT",
+    "win": {
+      "target": "nsis",
+      "icon": "renderer/icon.ico"
+    },
+    "asarUnpack": [
+      "**/node_modules/canvas/**",
+      "**/node_modules/pdfjs-dist/cmaps/**",
+      "**/node_modules/pdfjs-dist/standard_fonts/**"
+    ]
+  }
+}
